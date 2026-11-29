@@ -55,36 +55,40 @@ class TestManifests(unittest.TestCase):
         self.assertEqual(annotation["textGranularity"], "word")
 
     def test_create_json(self):
-        url = "https://api.jsonblob.com/"
         data = {}
 
         # Prepare a mock response object
         mock_response = MagicMock()
         mock_response.headers = {"Location": "/019a777f-74b2-7840-840c-f32819f9baca"}
+        mock_response.json.return_value = {"url": "https://jsonblob.iiif.io/019a777f-74b2-7840-840c-f32819f9baca"} 
 
         with patch("iiif_ai_helpers.utils.requests.post", return_value=mock_response) as mock_post:
-            response, location = create_json_location(url, data)
+            response, location = create_json_location(data, "code")
 
         # --- Assertions ---
         mock_post.assert_called_once_with(
-            url,
+            "https://jsonblob.iiif.io/",
             data=json.dumps(data),
-            headers={"Content-Type": "application/json"}
+            headers={"Content-Type": "application/json","x-access-code": "code"}
         )
         
-        self.assertEqual(location, "/019a777f-74b2-7840-840c-f32819f9baca")
+        self.assertEqual(location, "https://jsonblob.iiif.io/019a777f-74b2-7840-840c-f32819f9baca")
 
     def test_update_json(self):
-        url = "https://api.jsonblob.com/test"
+        url = "https://api.jsonblob.com/test/019a777f-74b2-7840-840c-f32819f9baca"
         data = {}
 
         # Prepare a mock response object
         mock_response = MagicMock()
         mock_response.headers = {"Location": "/019a777f-74b2-7840-840c-f32819f9baca"}
-        mock_response.json = {}
+        mock_response.json.return_value = {
+            "key": "test/019a777f-74b2-7840-840c-f32819f9baca",
+            "url": "https://api.jsonblob.com/test/019a777f-74b2-7840-840c-f32819f9baca",
+            "invalidated": False,  # direct call: no distribution ID header
+        }
         mock_response.status_code = 200
 
         with patch("iiif_ai_helpers.utils.requests.put", return_value=mock_response) as mock_post:
-            response = put_manifest_json(url, data)
+            response = put_manifest_json(url, data, "code")
         
         self.assertEqual(response.status_code, 200)        

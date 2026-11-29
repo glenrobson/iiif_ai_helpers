@@ -1,4 +1,3 @@
-import anthropic
 import base64
 import httpx
 import json
@@ -36,36 +35,6 @@ def get_image(image_service, size="!1568,1568"):
         "image_url": image_url
     }
 
-# Call the Anthropic API
-def transcribe_image(image_data, media_type, prompt, system_prompt, key):
-    client = anthropic.Anthropic(api_key=key)
-    message = client.messages.create(
-        model="claude-sonnet-4-20250514",
-        max_tokens=6000,
-        system=system_prompt,
-        messages=[
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "image",
-                        "source": {
-                            "type": "base64",
-                            "media_type": media_type,
-                            "data": image_data,
-                        },
-                    },
-                    {
-                        "type": "text",
-                        "text": prompt
-                    }
-                ],
-            }
-        ],
-    )
-    return message.content[0].text
-
-
 def create_text_annotation(canvas_id, text, language, motiviation = 'commenting', text_granularity = None):
     return create_annotation(canvas_id, text, language, "text/plain", motiviation, text_granularity)
 
@@ -99,15 +68,20 @@ def create_annotation_page(annotations):
     }
 
 # Functions to store and update JSON using the free https://jsonblob.com service
-def create_json_location(url, data):
+def create_json_location(data, code,url="https://jsonblob.iiif.io/"):
     r = requests.post(
         url,
         data=json.dumps(data),
-        headers={'Content-Type': 'application/json'}
+        headers={
+           'Content-Type': 'application/json',
+           'x-access-code': code
+        }
     )
-    return r, r.headers.get('Location')
 
-def put_manifest_json(url, data):
+    url = r.json()["url"]
+    return r, url
+
+def put_manifest_json(url, data, code):
     """
     Send a JSON payload to the given URL via HTTP PUT.
 
@@ -124,7 +98,10 @@ def put_manifest_json(url, data):
     else:
         json_data = data
 
-    headers = {"Content-Type": "application/json"}
+    headers = {
+        "Content-Type": "application/json",
+        'x-access-code': code
+    }
 
     # Perform the PUT request
     response = requests.put(url, data=json_data, headers=headers)
